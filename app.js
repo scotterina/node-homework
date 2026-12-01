@@ -9,10 +9,6 @@ const taskRouter = require("./routes/taskRoutes");
 const analyticsRouter = require("./routes/analyticsRoutes");
 const prisma = require("./db/prisma");
 
-const app = express();
-app.use(express.json());
-app.use(cookieParser());
-
 app.set("trust proxy", 1);
 const helmet = require("helmet");
 const { xss } = require("express-xss-sanitizer");
@@ -26,6 +22,10 @@ app.use(
 );
 app.use(helmet());
 app.use(xss());
+
+const app = express();
+app.use(express.json());
+app.use(cookieParser());
 
 app.get("/", (req, res) => {
   res.send("Hello, World!");
