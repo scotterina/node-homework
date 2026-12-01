@@ -8,11 +8,12 @@ const jwtMiddleware = require("./middleware/jwtMiddleware");
 const taskRouter = require("./routes/taskRoutes");
 const analyticsRouter = require("./routes/analyticsRoutes");
 const prisma = require("./db/prisma");
-
-app.set("trust proxy", 1);
 const helmet = require("helmet");
 const { xss } = require("express-xss-sanitizer");
 const rateLimiter = require("express-rate-limit");
+
+const app = express();
+app.set("trust proxy", 1);
 
 app.use(
   rateLimiter({
@@ -21,11 +22,9 @@ app.use(
   }),
 );
 app.use(helmet());
-app.use(xss());
-
-const app = express();
 app.use(express.json());
 app.use(cookieParser());
+app.use(xss());
 
 app.get("/", (req, res) => {
   res.send("Hello, World!");
