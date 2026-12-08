@@ -50,6 +50,9 @@ describe("testing logon, register, and logoff", () => {
   it("33. A user can be registered.", async () => {
     const req = httpMocks.createRequest({
       method: "POST",
+      headers: {
+        "x-recaptcha-test": process.env.RECAPTCHA_BYPASS,
+      },
       body: {
         name: "Bob",
         email: "bob@sample.com",
@@ -143,6 +146,9 @@ describe("testing logon, register, and logoff", () => {
   it("42. does not allow duplicate email addresses", async () => {
     const req = httpMocks.createRequest({
       method: "POST",
+      headers: {
+        "x-recaptcha-test": process.env.RECAPTCHA_BYPASS,
+      },
       body: {
         name: "Alice",
         email: "bob@sample.com",

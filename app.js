@@ -1,3 +1,4 @@
+require("dotenv").config();
 const express = require("express");
 const cookieParser = require("cookie-parser");
 const timeRouter = require("./routes/timeRoutes");
@@ -22,7 +23,7 @@ app.use(
   }),
 );
 app.use(helmet());
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(xss());
 
