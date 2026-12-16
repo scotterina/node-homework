@@ -7,6 +7,7 @@ const scrypt = utils.promisify(crypto.scrypt);
 const { randomUUID } = require("crypto");
 const jwt = require("jsonwebtoken");
 const { StatusCodes } = require("http-status-codes");
+const { OAuth2Client } = require("google-auth-library");
 
 const cookieFlags = (req) => {
   return {
@@ -190,6 +191,126 @@ async function logon(req, res, next) {
   }
 }
 
+async function googleLogon(req, res, next) {
+  const code = req.body?.code;
+
+  if (typeof code !== "string" || !code.trim()) {
+    return res.status(400).json({
+      message: "Google authorization code is required",
+    });
+  }
+
+  if (req.get("Origin") !== process.env.GOOGLE_REDIRECT_URI) {
+    return res.status(403).json({
+      message: "Invalid request origin",
+    });
+  }
+
+  try {
+    const client = new OAuth2Client(
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_CLIENT_SECRET,
+      process.env.GOOGLE_REDIRECT_URI,
+    );
+
+    let ticket;
+
+    // exchange authorization code and verify identity
+    try {
+      const { tokens } = await client.getToken(code);
+
+      if (!tokens.id_token) {
+        return res.status(401).json({
+          message: "Google identity token is missing",
+        });
+      }
+
+      ticket = await client.verifyIdToken({
+        idToken: tokens.id_token,
+        audience: process.env.GOOGLE_CLIENT_ID,
+      });
+    } catch (err) {
+      return res.status(401).json({
+        message: "Google authentication failed",
+      });
+    }
+
+    const payload = ticket.getPayload();
+
+    if (!payload?.email || !payload.email_verified || !payload.sub) {
+      return res.status(401).json({
+        message: "Google identity could not be verified",
+      });
+    }
+
+    const email = payload.email.toLowerCase();
+    const name = (payload.name || email.split("@")[0]).slice(0, 30);
+    const googleId = payload.sub;
+
+    // check for an existing Google user
+    let user = await prisma.user.findUnique({
+      where: { googleId },
+    });
+
+    if (user) {
+      const csrfToken = setJwtCookie(req, res, user);
+
+      return res.status(200).json({
+        name: user.name,
+        email: user.email,
+        csrfToken,
+      });
+    }
+
+    // check for an existing password-based account
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        message:
+          "An account with this email already exists. Please use your original login method.",
+      });
+    }
+
+    // generate a random password for the Google user
+    const hashedPassword = await hashPassword(
+      crypto.randomBytes(32).toString("hex"),
+    );
+
+    // create a new user
+    user = await prisma.user.create({
+      data: {
+        name,
+        email,
+        hashedPassword,
+        googleId,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+      },
+    });
+
+    const csrfToken = setJwtCookie(req, res, user);
+
+    return res.status(201).json({
+      user,
+      csrfToken,
+    });
+  } catch (err) {
+    if (err.code === "P2002") {
+      return res.status(409).json({
+        message: "User already exists. Please try logging in again.",
+      });
+    }
+
+    return next(err);
+  }
+}
+
 function logoff(req, res) {
   res.clearCookie("jwt", cookieFlags(req));
   res.status(200).json({
@@ -213,6 +334,7 @@ async function comparePassword(inputPassword, storedHash) {
 module.exports = {
   register,
   logon,
+  googleLogon,
   logoff,
   hashPassword,
   comparePassword,

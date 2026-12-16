@@ -1,1 +1,84 @@
+# Final Project – Task Management Application
+
+Developer: Erin Scott
+
+Application URL:
 https://ctd-node-erin-s-26-4.onrender.com
+
+## Application Overview
+
+This application allows users to register, log in, and manage their personal tasks. Users can create, retrieve, update, and delete tasks, assign priority levels, search for tasks, and view paginated results.
+
+The application was developed using Node.js, Express, PostgreSQL, and Prisma. Security features include password hashing, JWT authentication, HTTP-only cookies, CSRF protection, input validation, rate limiting, and protected routes.
+
+## Additional Feature 1: Google OAuth Authentication
+
+Google OAuth allows users to register and log in using their Google accounts instead of creating a traditional username and password. Returning Google users are recognized by their unique Google ID.
+
+**API Details**
+
+- Method: POST
+- Path: /api/users/googleLogon
+- Query parameters: None
+- Request body:
+
+  {"code": "Google authorization code"}
+
+**Testing Instructions**
+
+1. Open the provided React frontend configured to communicate with the backend.
+2. Select the Google sign-in option.
+3. Sign in using an authorized Google test account.
+4. Verify that the application successfully authenticates the user.
+5. Create, update, and delete a task.
+6. Log out and sign in again to verify that the existing account is recognized.
+
+The Google OAuth application is currently configured in testing mode, so the Google account must be authorized as a test user.
+
+## Additional Feature 2: Task Progress Tracking
+
+Task progress tracking allows authenticated users to record status updates and completion percentages for individual tasks. Multiple progress logs can be associated with a task, providing a history of its progress.
+
+Progress percentages must be whole numbers between 0 and 100. Users can only access progress logs associated with their own tasks. Deleting a task automatically deletes its associated progress logs.
+
+This feature was implemented entirely on the backend and can be tested using Postman.
+
+**API 1: Create a Progress Log**
+
+- Method: POST
+- Path: /api/tasks/:id/logs
+- Query parameters: None
+- Authentication: JWT cookie and X-CSRF-TOKEN header
+- Example request body:
+
+  {"status": "Completed initial research", "progress": 25}
+
+Expected response: 201 Created.
+
+**API 2: Retrieve a Task with Progress Logs**
+
+- Method: GET
+- Path: /api/tasks/:id?includeLogs=true
+- Query parameter: includeLogs=true
+- Authentication: JWT cookie
+- Request body: None
+
+Expected response: 200 OK, including the task details, progress history ordered from newest to oldest, and the latest progress percentage.
+
+**Testing Instructions**
+
+1. Log in using an existing account through Postman.
+2. Save the CSRF token returned by the login response.
+3. Create a task or retrieve an existing task ID.
+4. Send a POST request to /api/tasks/:id/logs with a status description and progress percentage.
+5. Create another progress log with a different percentage.
+6. Send a GET request to /api/tasks/:id?includeLogs=true to view the progress history and latest percentage.
+7. Send a GET request to /api/tasks/:id without the query parameter to retrieve the task without its progress logs.
+8. Attempt to submit a progress percentage greater than 100 and verify that a 400 Bad Request response is returned.
+9. Delete the task and verify that its associated progress logs are automatically deleted.
+
+## Testing
+
+All existing automated tests passed after implementing the additional features. Manual testing was also performed using Postman, the React frontend, and Prisma Studio.
+
+All additional feature development was completed on the backend without modifying the React frontend source code.

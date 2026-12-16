@@ -1,4 +1,8 @@
-const { taskSchema, patchTaskSchema } = require("../validation/taskSchema");
+const {
+  taskSchema,
+  patchTaskSchema,
+  taskLogSchema,
+} = require("../validation/taskSchema");
 const prisma = require("../db/prisma");
 
 const taskCounter = (() => {
@@ -118,6 +122,7 @@ async function index(req, res, next) {
 
 async function show(req, res, next) {
   const taskId = Number(req.params.id);
+  const includeLogs = req.query?.includeLogs === "true";
 
   if (!Number.isInteger(taskId) || taskId <= 0) {
     return res.status(400).json({
@@ -142,6 +147,11 @@ async function show(req, res, next) {
             email: true,
           },
         },
+        logs: includeLogs
+          ? {
+              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            }
+          : false,
       },
     });
 
@@ -149,6 +159,10 @@ async function show(req, res, next) {
       return res.status(404).json({
         message: "Task not found",
       });
+    }
+
+    if (includeLogs) {
+      task.progress = task.logs[0]?.progress ?? 0;
     }
 
     return res.status(200).json(task);
@@ -285,6 +299,59 @@ async function bulkCreate(req, res, next) {
   }
 }
 
+async function createLog(req, res, next) {
+  const taskId = Number(req.params.id);
+
+  if (!Number.isInteger(taskId) || taskId <= 0) {
+    return res.status(400).json({
+      message: "Invalid task ID",
+    });
+  }
+
+  const { error, value } = taskLogSchema.validate(req.body || {}, {
+    abortEarly: false,
+  });
+
+  if (error) {
+    return res.status(400).json({
+      message: error.message,
+    });
+  }
+
+  try {
+    const task = await prisma.task.findUnique({
+      where: {
+        id: taskId,
+        userId: req.user.id,
+      },
+    });
+
+    if (!task) {
+      return res.status(404).json({
+        message: "Task not found",
+      });
+    }
+
+    const log = await prisma.taskLog.create({
+      data: {
+        status: value.status,
+        progress: value.progress,
+        taskId: taskId,
+      },
+    });
+
+    return res.status(201).json(log);
+  } catch (err) {
+    if (err.code === "P2003") {
+      return res.status(404).json({
+        message: "Task not found",
+      });
+    }
+
+    return next(err);
+  }
+}
+
 module.exports = {
   create,
   index,
@@ -293,4 +360,5 @@ module.exports = {
   deleteTask,
   bulkCreate,
   taskCounter,
+  createLog,
 };
