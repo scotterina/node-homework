@@ -230,6 +230,11 @@ async function googleLogon(req, res, next) {
         audience: process.env.GOOGLE_CLIENT_ID,
       });
     } catch (err) {
+      console.log(
+        "Google OAuth error:",
+        err.response?.data?.error || err.code || err.name,
+      );
+
       return res.status(401).json({
         message: "Google authentication failed",
       });
