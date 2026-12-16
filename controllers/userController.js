@@ -230,11 +230,20 @@ async function googleLogon(req, res, next) {
         audience: process.env.GOOGLE_CLIENT_ID,
       });
     } catch (err) {
+      console.log("Google OAuth error:", err.response?.data?.error);
       console.log(
-        "Google OAuth error:",
-        err.response?.data?.error || err.code || err.name,
+        "Google OAuth description:",
+        err.response?.data?.error_description,
       );
-
+      console.log(
+        "Google client ID configured:",
+        !!process.env.GOOGLE_CLIENT_ID,
+      );
+      console.log(
+        "Google client secret configured:",
+        !!process.env.GOOGLE_CLIENT_SECRET,
+      );
+      console.log("Google redirect URI:", process.env.GOOGLE_REDIRECT_URI);
       return res.status(401).json({
         message: "Google authentication failed",
       });
